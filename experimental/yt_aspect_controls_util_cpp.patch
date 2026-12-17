@@ -1,8 +1,7 @@
 diff --git a/source/util.cpp b/source/util.cpp
-index d6d0054622d6b0821a2c22eae591b1b18a45c76d..EXPERIMENTAL 100644
 --- a/source/util.cpp
 +++ b/source/util.cpp
-@@
+@@ -555,3 +555,129 @@
      g_js_payload.assign(kHardcodedJs, kHardcodedJs + sizeof(kHardcodedJs) - 1);
  
 +    // Experimental aspect controls: append rather than replace the existing
