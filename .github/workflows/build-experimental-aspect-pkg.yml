@@ -1,0 +1,106 @@
+name: Build experimental YouTube aspect-controls PKG
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-prx:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout installer and integration patch
+        uses: actions/checkout@v4
+        with:
+          path: installer
+      - name: Checkout experimental plugin source
+        uses: actions/checkout@v4
+        with:
+          repository: janoprosd-afk/yt_adblock_sponsorblock_ps4
+          ref: experimental/aspect-controls-v7
+          path: plugin_source
+      - name: Checkout GoldHEN plugins repository
+        uses: actions/checkout@v4
+        with:
+          repository: GoldHEN/GoldHEN_Plugins_Repository
+          path: GoldHEN_Plugins_Repository
+      - name: Checkout GoldHEN plugins SDK
+        uses: actions/checkout@v4
+        with:
+          repository: GoldHEN/GoldHEN_Plugins_SDK
+          path: SDK
+      - name: Apply experimental payload integration
+        run: |
+          git -C plugin_source apply ../installer/experimental/yt_aspect_controls_util_cpp.patch
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y llvm lld
+      - name: Download OpenOrbis toolchain
+        run: |
+          curl -fsSL https://github.com/illusion0001/OpenOrbis-PS4-Toolchain/releases/latest/download/toolchain.tar.gz | tar xz -C .
+          echo "OO_PS4_TOOLCHAIN=$GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain" >> "$GITHUB_ENV"
+      - name: Build GoldHEN SDK
+        working-directory: SDK
+        run: |
+          echo "GOLDHEN_SDK=$(pwd)" >> "$GITHUB_ENV"
+          make PRINTF=1 DEBUGFLAGS=1
+      - name: Prepare plugin build tree
+        run: |
+          rm -rf GoldHEN_Plugins_Repository/plugin_src/yt_adblock
+          cp -r plugin_source GoldHEN_Plugins_Repository/plugin_src/yt_adblock
+      - name: Build experimental PRX
+        working-directory: GoldHEN_Plugins_Repository
+        run: |
+          mkdir -p bin/plugins/prx_final
+          make -C plugin_src/yt_adblock clean
+          make -C plugin_src/yt_adblock PRINTF=1
+          test -s bin/plugins/prx_final/yt_adblock.prx
+      - name: Upload experimental PRX
+        uses: actions/upload-artifact@v4
+        with:
+          name: experimental-yt-adblock-prx
+          path: GoldHEN_Plugins_Repository/bin/plugins/prx_final/yt_adblock.prx
+          if-no-files-found: error
+
+  build-pkg:
+    needs: build-prx
+    runs-on: windows-latest
+    steps:
+      - name: Checkout installer
+        uses: actions/checkout@v4
+      - name: Download experimental PRX
+        uses: actions/download-artifact@v4
+        with:
+          name: experimental-yt-adblock-prx
+          path: .\incoming-prx
+      - name: Replace bundled plugin
+        shell: pwsh
+        run: |
+          $source = Get-ChildItem ".\incoming-prx" -Recurse -Filter "yt_adblock.prx" | Select-Object -First 1
+          if (-not $source) { throw "Experimental PRX artifact not found" }
+          Copy-Item $source.FullName ".\assets\misc\ps4_yt_adsponsorblock.prx" -Force
+          if ((Get-Item ".\assets\misc\ps4_yt_adsponsorblock.prx").Length -le 0) { throw "Bundled PRX is empty" }
+      - name: Download OpenOrbis toolchain
+        shell: pwsh
+        run: |
+          Invoke-WebRequest "https://github.com/illusion0001/OpenOrbis-PS4-Toolchain/releases/latest/download/toolchain.tar.gz" -OutFile "$env:TEMP\toolchain.tar.gz"
+          tar -xzf "$env:TEMP\toolchain.tar.gz" -C "$env:GITHUB_WORKSPACE"
+          "OO_PS4_TOOLCHAIN=$env:GITHUB_WORKSPACE\OpenOrbis\PS4Toolchain" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Build standalone installer PKG
+        shell: cmd
+        run: |
+          cd SponsorBlockConfig
+          call build_standalone.bat .\x64\Debug "SponsorBlockConfig" "..\\"
+      - name: Verify PKG output
+        shell: pwsh
+        run: |
+          $pkg = Get-ChildItem -Path . -Filter "*.pkg" -Recurse | Where-Object { $_.Length -gt 100000 } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if (-not $pkg) { throw "No installer PKG was produced" }
+          "PKG_PATH=$($pkg.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Get-FileHash $pkg.FullName -Algorithm SHA256 | Format-List
+      - name: Upload standalone experimental PKG
+        uses: actions/upload-artifact@v4
+        with:
+          name: AdlessTube-Aspect-Experimental-PS4-PKG
+          path: ${{ env.PKG_PATH }}
+          if-no-files-found: error
