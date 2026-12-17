@@ -2,6 +2,9 @@ name: Build experimental YouTube aspect-controls PKG
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - experimental/yt-aspect-controls-cobalt
   pull_request:
     branches:
       - main
