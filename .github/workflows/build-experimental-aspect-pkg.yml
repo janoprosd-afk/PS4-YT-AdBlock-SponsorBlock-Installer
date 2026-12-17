@@ -57,7 +57,7 @@ jobs:
       - name: Build experimental PRX
         working-directory: GoldHEN_Plugins_Repository
         run: |
-          mkdir -p bin/plugins/prx_final
+          mkdir -p bin/plugins/elf_final bin/plugins/prx_final
           make -C plugin_src/yt_adblock clean
           make -C plugin_src/yt_adblock PRINTF=1
           test -s bin/plugins/prx_final/yt_adblock.prx
