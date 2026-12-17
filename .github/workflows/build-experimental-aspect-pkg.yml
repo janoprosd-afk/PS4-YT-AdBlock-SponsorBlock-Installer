@@ -78,25 +78,27 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: experimental-yt-adblock-prx
-          path: .\incoming-prx
+          path: .\\incoming-prx
       - name: Replace bundled plugin
         shell: pwsh
         run: |
-          $source = Get-ChildItem ".\incoming-prx" -Recurse -Filter "yt_adblock.prx" | Select-Object -First 1
+          $source = Get-ChildItem ".\\incoming-prx" -Recurse -Filter "yt_adblock.prx" | Select-Object -First 1
           if (-not $source) { throw "Experimental PRX artifact not found" }
-          Copy-Item $source.FullName ".\assets\misc\ps4_yt_adsponsorblock.prx" -Force
-          if ((Get-Item ".\assets\misc\ps4_yt_adsponsorblock.prx").Length -le 0) { throw "Bundled PRX is empty" }
+          Copy-Item $source.FullName ".\\assets\\misc\\ps4_yt_adsponsorblock.prx" -Force
+          if ((Get-Item ".\\assets\\misc\\ps4_yt_adsponsorblock.prx").Length -le 0) { throw "Bundled PRX is empty" }
       - name: Download OpenOrbis toolchain
         shell: pwsh
         run: |
-          Invoke-WebRequest "https://github.com/illusion0001/OpenOrbis-PS4-Toolchain/releases/latest/download/toolchain.tar.gz" -OutFile "$env:TEMP\toolchain.tar.gz"
-          tar -xzf "$env:TEMP\toolchain.tar.gz" -C "$env:GITHUB_WORKSPACE"
-          "OO_PS4_TOOLCHAIN=$env:GITHUB_WORKSPACE\OpenOrbis\PS4Toolchain" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Invoke-WebRequest "https://github.com/illusion0001/OpenOrbis-PS4-Toolchain/releases/latest/download/toolchain.tar.gz" -OutFile "$env:TEMP\\toolchain.tar.gz"
+          tar -xzf "$env:TEMP\\toolchain.tar.gz" -C "$env:GITHUB_WORKSPACE"
+          "OO_PS4_TOOLCHAIN=$env:GITHUB_WORKSPACE\\OpenOrbis\\PS4Toolchain" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Build standalone installer PKG
         shell: cmd
+        env:
+          DOTNET_ROLL_FORWARD: Major
         run: |
           cd SponsorBlockConfig
-          call build_standalone.bat .\x64\Debug "SponsorBlockConfig" "..\\"
+          call build_standalone.bat .\\x64\\Debug "SponsorBlockConfig" "..\\\\"
       - name: Verify PKG output
         shell: pwsh
         run: |
