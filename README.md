@@ -40,3 +40,7 @@ Block ads and sponsor segments on YouTube
 ## Disclaimer
 
 This is an unofficial homebrew project and is not affiliated with or endorsed by SponsorBlock, or YouTube. Use at your own risk.
+
+### Experimental v1.2 validation
+
+The build workflow extracts the JavaScript embedded in the experimental PRX source and runs `node --check` before compiling. This checks syntax only; it does not replace testing on a physical PS4/Cobalt runtime.

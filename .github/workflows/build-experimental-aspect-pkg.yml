@@ -1,0 +1,130 @@
+name: Build experimental YouTube aspect-controls PKG v1.3
+# Rebuild after adapting the aspect control to the existing SponsorBlock overlay UI.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - experimental/yt-aspect-controls-cobalt
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build-prx:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout installer and integration patch
+        uses: actions/checkout@v4
+        with:
+          path: installer
+      - name: Checkout experimental plugin source
+        uses: actions/checkout@v4
+        with:
+          repository: janoprosd-afk/yt_adblock_sponsorblock_ps4
+          ref: experimental/aspect-controls-v7
+          path: plugin_source
+      - name: Checkout GoldHEN plugins repository
+        uses: actions/checkout@v4
+        with:
+          repository: GoldHEN/GoldHEN_Plugins_Repository
+          path: GoldHEN_Plugins_Repository
+      - name: Checkout GoldHEN plugins SDK
+        uses: actions/checkout@v4
+        with:
+          repository: GoldHEN/GoldHEN_Plugins_SDK
+          path: SDK
+      - name: Verify aspect controls and original-script preservation
+        run: |
+          grep -q "mhEnsureAspectButton" plugin_source/source/util.cpp
+          grep -q "__current_video__" plugin_source/source/util.cpp
+          grep -q "IPTV 4:3" plugin_source/source/util.cpp
+          grep -q "Cine 2.40:1" plugin_source/source/util.cpp
+          grep -q "Ultrapanorámico 2.49:1" plugin_source/source/util.cpp
+          grep -q "ArrowDown" plugin_source/source/util.cpp
+          grep -q "key === 'x'" plugin_source/source/util.cpp
+          ! grep -q "code === 70" plugin_source/source/util.cpp
+          grep -q "preserving original script before payload injection" plugin_source/source/main.cpp
+          grep -q "g_real_Execute(self, arg2, arg3, is_external)" plugin_source/source/main.cpp
+          ! grep -Fq "sceKernelUsleep(3 * 1000 * 1000)" plugin_source/source/main.cpp
+      - name: Validate embedded JavaScript syntax
+        run: python3 installer/scripts/validate_embedded_js.py plugin_source/source/util.cpp
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y llvm lld
+      - name: Download OpenOrbis toolchain
+        run: |
+          curl -fsSL https://github.com/illusion0001/OpenOrbis-PS4-Toolchain/releases/latest/download/toolchain.tar.gz | tar xz -C .
+          echo "OO_PS4_TOOLCHAIN=$GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain" >> "$GITHUB_ENV"
+      - name: Build GoldHEN SDK
+        working-directory: SDK
+        run: |
+          echo "GOLDHEN_SDK=$(pwd)" >> "$GITHUB_ENV"
+          make PRINTF=1 DEBUGFLAGS=1
+      - name: Prepare plugin build tree
+        run: |
+          rm -rf GoldHEN_Plugins_Repository/plugin_src/yt_adblock
+          cp -r plugin_source GoldHEN_Plugins_Repository/plugin_src/yt_adblock
+      - name: Build experimental PRX
+        working-directory: GoldHEN_Plugins_Repository
+        run: |
+          mkdir -p bin/plugins/elf_final bin/plugins/prx_final
+          make -C plugin_src/yt_adblock clean
+          make -C plugin_src/yt_adblock PRINTF=1
+          test -s bin/plugins/prx_final/yt_adblock.prx
+      - name: Upload experimental PRX
+        uses: actions/upload-artifact@v4
+        with:
+          name: experimental-yt-adblock-prx
+          path: GoldHEN_Plugins_Repository/bin/plugins/prx_final/yt_adblock.prx
+          if-no-files-found: error
+
+  build-pkg:
+    needs: build-prx
+    runs-on: windows-latest
+    steps:
+      - name: Checkout installer
+        uses: actions/checkout@v4
+      - name: Download experimental PRX
+        uses: actions/download-artifact@v4
+        with:
+          name: experimental-yt-adblock-prx
+          path: .\\incoming-prx
+      - name: Replace bundled plugin
+        shell: pwsh
+        run: |
+          $source = Get-ChildItem ".\\incoming-prx" -Recurse -Filter "yt_adblock.prx" | Select-Object -First 1
+          if (-not $source) { throw "Experimental PRX artifact not found" }
+          Copy-Item $source.FullName ".\\assets\\misc\\ps4_yt_adsponsorblock.prx" -Force
+          if ((Get-Item ".\\assets\\misc\\ps4_yt_adsponsorblock.prx").Length -le 0) { throw "Bundled PRX is empty" }
+      - name: Download OpenOrbis toolchain
+        shell: pwsh
+        run: |
+          Invoke-WebRequest "https://github.com/illusion0001/OpenOrbis-PS4-Toolchain/releases/latest/download/toolchain.tar.gz" -OutFile "$env:TEMP\\toolchain.tar.gz"
+          tar -xzf "$env:TEMP\\toolchain.tar.gz" -C "$env:GITHUB_WORKSPACE"
+          "OO_PS4_TOOLCHAIN=$env:GITHUB_WORKSPACE\\OpenOrbis\\PS4Toolchain" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Build standalone installer PKG
+        shell: cmd
+        env:
+          DOTNET_ROLL_FORWARD: Major
+        run: |
+          cd SponsorBlockConfig
+          call build_standalone.bat .\\x64\\Debug "SponsorBlockConfig" "..\\\\"
+      - name: Verify PKG output
+        shell: pwsh
+        run: |
+          $pkg = Get-ChildItem -Path . -Filter "*.pkg" -Recurse | Where-Object { $_.Length -gt 100000 } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if (-not $pkg) { throw "No installer PKG was produced" }
+          $renamed = Join-Path $env:GITHUB_WORKSPACE "AdlessTube_PS4_AspectControls_v1.3_EXPERIMENTAL.pkg"
+          Copy-Item $pkg.FullName $renamed -Force
+          if ((Get-Item $renamed).Length -le 100000) { throw "Renamed PKG is unexpectedly small" }
+          "PKG_PATH=$renamed" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Get-FileHash $renamed -Algorithm SHA256 | Format-List
+      - name: Upload standalone experimental PKG
+        uses: actions/upload-artifact@v4
+        with:
+          name: AdlessTube-Aspect-Experimental-PS4-PKG-v1.3
+          path: ${{ env.PKG_PATH }}
+          if-no-files-found: error
