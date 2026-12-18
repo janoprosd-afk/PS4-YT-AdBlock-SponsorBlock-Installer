@@ -1,4 +1,4 @@
-name: Build experimental YouTube aspect-controls PKG v1.2
+name: Build experimental YouTube aspect-controls PKG v1.3
 # Rebuild after adapting the aspect control to the existing SponsorBlock overlay UI.
 
 on:
@@ -44,7 +44,9 @@ jobs:
           grep -q "IPTV 4:3" plugin_source/source/util.cpp
           grep -q "Cine 2.40:1" plugin_source/source/util.cpp
           grep -q "Ultrapanorámico 2.49:1" plugin_source/source/util.cpp
-          grep -q "code === 70" plugin_source/source/util.cpp
+          grep -q "ArrowDown" plugin_source/source/util.cpp
+          grep -q "key === 'x'" plugin_source/source/util.cpp
+          ! grep -q "code === 70" plugin_source/source/util.cpp
           grep -q "preserving original script before payload injection" plugin_source/source/main.cpp
           grep -q "g_real_Execute(self, arg2, arg3, is_external)" plugin_source/source/main.cpp
           ! grep -Fq "sceKernelUsleep(3 * 1000 * 1000)" plugin_source/source/main.cpp
@@ -115,7 +117,7 @@ jobs:
         run: |
           $pkg = Get-ChildItem -Path . -Filter "*.pkg" -Recurse | Where-Object { $_.Length -gt 100000 } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
           if (-not $pkg) { throw "No installer PKG was produced" }
-          $renamed = Join-Path $env:GITHUB_WORKSPACE "AdlessTube_PS4_AspectControls_v1.2_EXPERIMENTAL.pkg"
+          $renamed = Join-Path $env:GITHUB_WORKSPACE "AdlessTube_PS4_AspectControls_v1.3_EXPERIMENTAL.pkg"
           Copy-Item $pkg.FullName $renamed -Force
           if ((Get-Item $renamed).Length -le 100000) { throw "Renamed PKG is unexpectedly small" }
           "PKG_PATH=$renamed" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
@@ -123,6 +125,6 @@ jobs:
       - name: Upload standalone experimental PKG
         uses: actions/upload-artifact@v4
         with:
-          name: AdlessTube-Aspect-Experimental-PS4-PKG-v1.2
+          name: AdlessTube-Aspect-Experimental-PS4-PKG-v1.3
           path: ${{ env.PKG_PATH }}
           if-no-files-found: error
