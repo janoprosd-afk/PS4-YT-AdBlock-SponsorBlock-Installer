@@ -36,9 +36,10 @@ jobs:
         with:
           repository: GoldHEN/GoldHEN_Plugins_SDK
           path: SDK
-      - name: Apply experimental payload integration
+      - name: Verify aspect controls are in the compiled payload source
         run: |
-          git -C plugin_source apply ../installer/experimental/yt_aspect_controls_util_cpp.patch
+          grep -q "mhEnsureAspectButton" plugin_source/source/util.cpp
+          grep -q "__current_video__" plugin_source/source/util.cpp
       - name: Install build dependencies
         run: sudo apt-get update && sudo apt-get install -y llvm lld
       - name: Download OpenOrbis toolchain
