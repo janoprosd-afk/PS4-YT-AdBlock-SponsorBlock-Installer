@@ -1,4 +1,5 @@
 name: Build experimental YouTube aspect-controls PKG
+# Rebuild after adapting the aspect control to the existing SponsorBlock overlay UI.
 
 on:
   workflow_dispatch:
