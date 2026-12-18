@@ -105,8 +105,11 @@ jobs:
         run: |
           $pkg = Get-ChildItem -Path . -Filter "*.pkg" -Recurse | Where-Object { $_.Length -gt 100000 } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
           if (-not $pkg) { throw "No installer PKG was produced" }
-          "PKG_PATH=$($pkg.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          Get-FileHash $pkg.FullName -Algorithm SHA256 | Format-List
+          $renamed = Join-Path $env:GITHUB_WORKSPACE "AdlessTube_PS4_AspectControls_v1.1_EXPERIMENTAL.pkg"
+          Copy-Item $pkg.FullName $renamed -Force
+          if ((Get-Item $renamed).Length -le 100000) { throw "Renamed PKG is unexpectedly small" }
+          "PKG_PATH=$renamed" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Get-FileHash $renamed -Algorithm SHA256 | Format-List
       - name: Upload standalone experimental PKG
         uses: actions/upload-artifact@v4
         with:
