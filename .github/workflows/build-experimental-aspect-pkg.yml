@@ -37,10 +37,12 @@ jobs:
         with:
           repository: GoldHEN/GoldHEN_Plugins_SDK
           path: SDK
-      - name: Verify aspect controls are in the compiled payload source
+      - name: Verify aspect controls and original-script preservation
         run: |
           grep -q "mhEnsureAspectButton" plugin_source/source/util.cpp
           grep -q "__current_video__" plugin_source/source/util.cpp
+          grep -q "preserving original script before payload injection" plugin_source/source/main.cpp
+          grep -q "g_real_Execute(self, arg2, arg3, is_external)" plugin_source/source/main.cpp
       - name: Install build dependencies
         run: sudo apt-get update && sudo apt-get install -y llvm lld
       - name: Download OpenOrbis toolchain
